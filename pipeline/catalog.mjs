@@ -1,4 +1,4 @@
-// The 31 tafsirs translated by the pipeline (same list and order as the app's
+// The 28 tafsirs translated by the pipeline (same list and order as the app's
 // src/data/tafsirs.ts CORPUS). `lang` is the language of the source text.
 export const CORPUS = [
   ['ar-tafsir-al-tabari', 'ar', 'al-Tabari', 'Jami al-Bayan'],
@@ -29,10 +29,14 @@ export const CORPUS = [
   ['ar-tafseer-tahrir-al-tanwir', 'ar', "Ibn 'Ashur", 'al-Tahrir wa al-Tanwir'],
   ['adwa-al-bayan', 'ar', 'al-Shinqiti', "Adwa' al-Bayan"],
   ['tafsir-al-shaarawi', 'ar', "al-Sha'rawi", "Tafsir al-Sha'rawi (surahs 1-53, fragments of 54-66)"],
-  ['tafsir-ibn-uthaymeen', 'ar', "Ibn 'Uthaymin", 'Tafsir al-Quran al-Karim'],
-  ['abu-bakr-jabir-al-jazairi', 'ar', "al-Jaza'iri", 'Aysar al-Tafasir'],
-  ['ar-tafsir-muyassar', 'ar', 'King Fahd Complex', 'al-Tafsir al-Muyassar'],
 ].map(([id, lang, author, title]) => ({ id, lang, author, title }));
+
+// Adwa' al-Bayan: only al-Shinqiti's own part (surahs 1-58) is used; the rest
+// was completed by 'Atiyya Salim (d. 1999) and is still under copyright.
+CORPUS.find((t) => t.id === 'adwa-al-bayan').lastSurah = 58;
+
+// Tafsirs that may be used for a surah.
+export const corpusFor = (surah) => CORPUS.filter((t) => !t.lastSurah || surah <= t.lastSurah);
 
 export const READING_LANGS = ['ar', 'fr', 'en'];
 
