@@ -1,0 +1,1 @@
+{"batchId":"msgbatch_01JaAixGUBZJxQWp3p9DLtJW","task":"author","model":"claude-sonnet-5-6","surahs":[1,103],"out":"pilot/authors","createdAt":"2026-12-22T16:05:19.146Z","items":{"a1":{"surah":1,"from":1,"to":7,"author":"qutb"},"a2":{"surah":1,"from":1,"to":7,"author":"shaarawi"},"a3":{"surah":103,"from":1,"to":3,"author":"qutb"}}}
