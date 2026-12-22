@@ -85,6 +85,11 @@ export function summaryFile(out = '') {
   return path.join(ROOT, out, 'summaries.json');
 }
 
+// Author notes of a surah: { qutb: [{ from, to, ar, fr, en }], shaarawi: [...] }.
+export function authorsFile(surah, out = '') {
+  return path.join(ROOT, out, 'authors', `${surah}.json`);
+}
+
 export function mapFile(out = '') {
   return path.join(ROOT, out, 'maps.json');
 }
