@@ -12,7 +12,8 @@
 //     --shaarawi-archive-dir /tmp/shaarawi-archive   (see authors.mjs)
 //   node pipeline/submit.mjs --task repair --surahs 1-114 --tafsir ar-tafsir-ibn-kathir --model claude-sonnet-5-6
 //     (translates again the passages of an Arabic tafsir whose translation
-//     came back still in Arabic; --tafsir is optional, all tafsirs otherwise)
+//     came back still in Arabic; --tafsir is optional, all tafsirs otherwise,
+//     and --tafsir -<id> leaves one out)
 //   (--out pilot/<name> writes the results to a separate folder)
 import { existsSync } from 'node:fs';
 
@@ -116,7 +117,10 @@ function stillArabic(text) {
   return arabic > latin;
 }
 
-const onlyTafsir = arg('tafsir', '');
+// --tafsir id: only that tafsir; --tafsir -id: every tafsir except that one.
+const tafsirFilter = arg('tafsir', '');
+const keepTafsir = (id) =>
+  !tafsirFilter || (tafsirFilter.startsWith('-') ? id !== tafsirFilter.slice(1) : id === tafsirFilter);
 
 function translationRequest(tafsir, lang, surah, group, g, meta = {}) {
   const chunks = splitChunks(group.text);
@@ -145,7 +149,7 @@ async function buildRepairs() {
   for (const surah of surahs) {
     const count = VERSE_COUNTS[surah - 1];
     for (const tafsir of corpusFor(surah)) {
-      if (tafsir.lang !== 'ar' || (onlyTafsir && tafsir.id !== onlyTafsir)) continue;
+      if (tafsir.lang !== 'ar' || !keepTafsir(tafsir.id)) continue;
       const langs = READING_LANGS.filter((lang) => lang !== 'ar');
       const published = await Promise.all(langs.map((lang) => readJson(translationFile(lang, tafsir.id, surah, out), null)));
       if (!published.some((texts) => texts?.some(stillArabic))) continue;
