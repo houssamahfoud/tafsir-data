@@ -87,6 +87,27 @@ async function collect(jobFile) {
       await writeJson(translationFile(lang, id, Number(surah), job.out), texts);
       written++;
     }
+  } else if (job.task === 'repair') {
+    // Only the passages whose chunks all succeeded replace the published text;
+    // the rest of the file is kept as it is.
+    const passages = new Map(); // lang|id|surah|group -> { meta, chunks }
+    for (const [customId, meta] of Object.entries(job.items)) {
+      const key = `${meta.lang}|${meta.id}|${meta.surah}|${meta.group}`;
+      if (!passages.has(key)) passages.set(key, { meta, parts: [] });
+      passages.get(key).parts.push({ customId, chunk: meta.chunk });
+    }
+    const files = new Map(); // path -> texts
+    for (const { meta, parts } of passages.values()) {
+      if (parts.length !== meta.chunks || parts.some((p) => failedIds.has(p.customId) || !outputs.has(p.customId))) continue;
+      const file = translationFile(meta.lang, meta.id, meta.surah, job.out);
+      if (!files.has(file)) files.set(file, await readJson(file, Array(VERSE_COUNTS[meta.surah - 1]).fill('')));
+      const chunks = [];
+      for (const p of parts) chunks[p.chunk] = outputs.get(p.customId);
+      const text = chunks.join('\n\n');
+      for (const ayah of meta.ayahs) files.get(file)[ayah - 1] = text;
+      written++;
+    }
+    for (const [file, texts] of files) await writeJson(file, texts);
   } else if (job.task === 'author') {
     // An empty note means the author says nothing on the passage: it is kept
     // (so the passage is not asked again) and the app skips it.

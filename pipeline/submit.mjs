@@ -10,6 +10,9 @@
 //   node pipeline/submit.mjs --task author --surahs 1-114 --model claude-sonnet-5-6 \
 //     --qutb-dir /tmp/qutb --shaarawi-dir /tmp/shaarawi \
 //     --shaarawi-archive-dir /tmp/shaarawi-archive   (see authors.mjs)
+//   node pipeline/submit.mjs --task repair --surahs 1-114 --tafsir ar-tafsir-ibn-kathir --model claude-sonnet-5-6
+//     (translates again the passages of an Arabic tafsir whose translation
+//     came back still in Arabic; --tafsir is optional, all tafsirs otherwise)
 //   (--out pilot/<name> writes the results to a separate folder)
 import { existsSync } from 'node:fs';
 
@@ -53,8 +56,8 @@ const model = arg('model', 'claude-sonnet-5-5');
 const out = arg('out', '');
 const dryRun = process.argv.includes('--dry-run');
 
-if (!['translate', 'synthesis', 'summary', 'map', 'author'].includes(task) || surahs.length === 0) {
-  console.error('Usage: submit.mjs --task translate|synthesis|summary|map|author --surahs 1,2-5 [--model ID] [--out DIR] [--dry-run]');
+if (!['translate', 'repair', 'synthesis', 'summary', 'map', 'author'].includes(task) || surahs.length === 0) {
+  console.error('Usage: submit.mjs --task translate|repair|synthesis|summary|map|author --surahs 1,2-5 [--model ID] [--out DIR] [--dry-run]');
   process.exit(1);
 }
 
@@ -98,6 +101,62 @@ async function buildTranslations() {
           });
         });
       }
+    }
+    console.log(`surah ${surah}: ${requests.length} requests so far`);
+  }
+}
+
+// A translation is "still in Arabic" when it has more Arabic letters than
+// Latin ones: the model translated only the Qur'an quotations and copied the
+// rest of the commentary.
+function stillArabic(text) {
+  if (!text) return false;
+  const arabic = text.match(/[\u0600-\u06FF]/g)?.length ?? 0;
+  const latin = text.match(/[A-Za-z]/g)?.length ?? 0;
+  return arabic > latin;
+}
+
+const onlyTafsir = arg('tafsir', '');
+
+function translationRequest(tafsir, lang, surah, group, g, meta = {}) {
+  const chunks = splitChunks(group.text);
+  chunks.forEach((text, c) => {
+    requests.push({
+      custom_id: `t${++seq}`,
+      meta: { lang, id: tafsir.id, surah, group: g, ayahs: group.ayahs, chunk: c, chunks: chunks.length, ...meta },
+      params: {
+        model,
+        max_tokens: 32000,
+        output_config: { effort: 'low' },
+        system: [{ type: 'text', text: translationSystem(tafsir.lang, lang), cache_control: { type: 'ephemeral' } }],
+        messages: [
+          {
+            role: 'user',
+            content: translationUser({ tafsir, surah, ayahs: group.ayahs, chunk: c, chunks: chunks.length, text }),
+          },
+        ],
+      },
+    });
+  });
+}
+
+// Passages of published translations that are still in Arabic, asked again.
+async function buildRepairs() {
+  for (const surah of surahs) {
+    const count = VERSE_COUNTS[surah - 1];
+    for (const tafsir of corpusFor(surah)) {
+      if (tafsir.lang !== 'ar' || (onlyTafsir && tafsir.id !== onlyTafsir)) continue;
+      const langs = READING_LANGS.filter((lang) => lang !== 'ar');
+      const published = await Promise.all(langs.map((lang) => readJson(translationFile(lang, tafsir.id, surah, out), null)));
+      if (!published.some((texts) => texts?.some(stillArabic))) continue;
+      const groups = groupVerses(await fetchOriginal(tafsir.id, surah, count));
+      langs.forEach((lang, l) => {
+        groups.forEach((group, g) => {
+          if (published[l] && stillArabic(published[l][group.ayahs[0] - 1])) {
+            translationRequest(tafsir, lang, surah, group, g);
+          }
+        });
+      });
     }
     console.log(`surah ${surah}: ${requests.length} requests so far`);
   }
@@ -228,6 +287,7 @@ async function buildAuthorNotes() {
 }
 
 if (task === 'translate') await buildTranslations();
+else if (task === 'repair') await buildRepairs();
 else if (task === 'author') await buildAuthorNotes();
 else if (task === 'synthesis') await buildSyntheses();
 else if (task === 'map') await buildMaps();

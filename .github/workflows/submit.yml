@@ -8,7 +8,7 @@ on:
       task:
         description: What to produce
         type: choice
-        options: [both, translate, synthesis, summary, map, author]
+        options: [both, translate, repair, synthesis, summary, map, author]
         default: both
       surahs:
         description: Surahs, e.g. 1 or 103,112-114 or 1-114
@@ -18,6 +18,10 @@ on:
         type: choice
         options: [claude-sonnet-5-5, claude-sonnet-5-6, claude-opus-5-5, claude-haiku-5-5]
         default: claude-sonnet-5-5
+      tafsir:
+        description: For repair, one tafsir id (e.g. ar-tafsir-ibn-kathir); empty = all
+        required: false
+        default: ''
       out:
         description: Optional folder for a pilot run (e.g. pilot/sonnet); empty = published data
         required: false
@@ -46,6 +50,9 @@ jobs:
       - name: Submit translations
         if: inputs.task == 'both' || inputs.task == 'translate'
         run: node pipeline/submit.mjs --task translate --surahs "${{ inputs.surahs }}" --model "${{ inputs.model }}" --out "${{ inputs.out }}"
+      - name: Translate again the passages still in Arabic
+        if: inputs.task == 'repair'
+        run: node pipeline/submit.mjs --task repair --surahs "${{ inputs.surahs }}" --tafsir "${{ inputs.tafsir }}" --model "${{ inputs.model }}" --out "${{ inputs.out }}"
       - name: Submit syntheses
         if: inputs.task == 'both' || inputs.task == 'synthesis'
         run: node pipeline/submit.mjs --task synthesis --surahs "${{ inputs.surahs }}" --model "${{ inputs.model }}" --out "${{ inputs.out }}"
