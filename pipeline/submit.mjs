@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 
 import Anthropic from '@anthropic-ai/sdk';
 
-import { CORPUS, READING_LANGS, VERSE_COUNTS } from './catalog.mjs';
+import { corpusFor, READING_LANGS, VERSE_COUNTS } from './catalog.mjs';
 import {
   arg,
   fetchOriginal,
@@ -55,7 +55,7 @@ const requests = []; // { custom_id, params, meta }
 async function buildTranslations() {
   for (const surah of surahs) {
     const count = VERSE_COUNTS[surah - 1];
-    for (const tafsir of CORPUS) {
+    for (const tafsir of corpusFor(surah)) {
       const targets = READING_LANGS.filter(
         (lang) => lang !== tafsir.lang && !existsSync(translationFile(lang, tafsir.id, surah, out)),
       );
@@ -103,9 +103,10 @@ async function buildSyntheses() {
       if (READING_LANGS.some((lang) => !existing[lang]?.[ayah - 1])) missing.push(ayah);
     }
     if (missing.length === 0) continue;
-    const originals = await Promise.all(CORPUS.map((t) => fetchOriginal(t.id, surah, count)));
+    const corpus = corpusFor(surah);
+    const originals = await Promise.all(corpus.map((t) => fetchOriginal(t.id, surah, count)));
     for (const ayah of missing) {
-      const sources = CORPUS.map((t, i) => ({ ...t, text: originals[i][ayah - 1] })).filter((s) => s.text);
+      const sources = corpus.map((t, i) => ({ ...t, text: originals[i][ayah - 1] })).filter((s) => s.text);
       const verseText = quran.quran.find((v) => v.chapter === surah && v.verse === ayah).text;
       requests.push({
         custom_id: `s${++seq}`,
