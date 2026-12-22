@@ -14,9 +14,9 @@ Données de l'app Tafsir : traductions des tafsirs (arabe, français, anglais) e
 | `pilot/` | Essais de comparaison entre modèles (non utilisés par l'app) |
 | `pipeline/` | Scripts de traduction et de synthèse |
 
-Les textes originaux viennent de [spa5k/tafsir_api](https://github.com/spa5k/tafsir_api), sauf le tafsir d'al-Sha'rawi, tiré des [données de Quranpedia.net](https://quranpedia.net/dumps) (livre 27803, version 2026-08-10). Ce tafsir couvre les sourates 1 à 53 en entier et quelques versets des sourates 54 à 60 et 66. Les traductions et synthèses sont générées par IA et doivent être relues.
+Les textes originaux viennent de [spa5k/tafsir_api](https://github.com/spa5k/tafsir_api). Les traductions et synthèses sont générées par IA et doivent être relues.
 
-Les tafsirs d'Ibn 'Uthaymin, d'al-Jaza'iri et al-Tafsir al-Muyassar ne sont plus traduits : ils sont encore protégés et leurs ayants droit n'ont pas autorisé la traduction. Pour la même raison, Adwa' al-Bayan s'arrête à la sourate 58 (la suite est l'œuvre de 'Atiyya Salim, mort en 1999).
+Les tafsirs d'Ibn 'Uthaymin, d'al-Jaza'iri et d'al-Sha'rawi, ainsi qu'al-Tafsir al-Muyassar, ne sont plus traduits : ils sont encore protégés et leurs ayants droit n'ont pas autorisé la traduction. Pour la même raison, Adwa' al-Bayan s'arrête à la sourate 58 (la suite est l'œuvre de 'Atiyya Salim, mort en 1999).
 
 ## Lancer une traduction
 
