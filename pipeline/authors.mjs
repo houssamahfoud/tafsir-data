@@ -4,7 +4,10 @@
 //     clone of https://github.com/libarabia/qutb-fi_zilal_alquran (one
 //     Markdown file per printed page);
 //   - al-Sha'rawi, Tafsir al-Sha'rawi (Quranpedia data dump), read from the
-//     files removed from this repository in 0202422, extracted to a folder.
+//     files removed from this repository in 0202422, extracted to a folder;
+//     for surahs 54-60, which that dump lacks, the OCR text of the printed
+//     edition on archive.org (see shaarawi-archive.json), downloaded to a
+//     folder by the workflow.
 // Neither text is ever written to this repository: only the summaries are.
 // The passages are Qutb's own divisions (313 groups of verses); al-Sha'rawi
 // is summarised over the same passages, for the surahs he covers in full.
@@ -16,8 +19,15 @@ export const AUTHORS = {
   shaarawi: { author: "Muhammad Mutawalli al-Sha'rawi", work: "Tafsir al-Sha'rawi", workAr: 'تفسير الشعراوي' },
 };
 
-// al-Sha'rawi's text is complete only up to surah 53.
-export const SHAARAWI_LAST_SURAH = 53;
+// The Quranpedia dump is complete only up to surah 53. The printed edition
+// (Akhbar al-Youm) goes on, and al-Sha'rawi's own commentary stops at the end
+// of surah 60: a publisher's note there says he died at that point, and that
+// everything after it (surahs 61-114) was written by the editors "in his
+// style", from his recordings and other tafsirs. That part is not his own
+// text, and the separate Juz' 'Amma part even copies Sayyid Qutb, so it is
+// left out.
+export const SHAARAWI_LAST_SURAH = 60;
+const QURANPEDIA_LAST_SURAH = 53;
 
 const MARKER = /\[سورة [^(\]]*\((\d+)\)\s*:\s*(?:الآيات|الآية)\s*(\d+)(?:\s*الى\s*(\d+))?\\?\]/g;
 const PAGE = /الجزء: (\d+) ¦ الصفحة: (\d+)/;
@@ -59,8 +69,9 @@ export async function qutbPassages(dir) {
 
 // al-Sha'rawi's commentary on verses from..to of a surah, each distinct text
 // once, or '' when he has nothing on them.
-export async function shaarawiText(dir, surah, from, to) {
+export async function shaarawiText(dir, surah, from, to, archiveDir) {
   if (surah > SHAARAWI_LAST_SURAH) return '';
+  if (surah > QURANPEDIA_LAST_SURAH) return archiveDir ? shaarawiArchiveText(archiveDir, surah, from, to) : '';
   let entries;
   try {
     entries = JSON.parse(await readFile(path.join(dir, `${surah}.json`), 'utf8'));
@@ -76,6 +87,42 @@ export async function shaarawiText(dir, surah, from, to) {
     parts.push(text);
   }
   return tidy(parts.join('\n\n'));
+}
+
+// Surahs 54-60 from the archive.org OCR text: each part runs from its start
+// anchor (or the start of its file) to its own end anchor if it has one (the
+// publisher's note after surah 59), else to the next part of the same file
+// (or the final end anchor, or the end of the file). The OCR is noisy but readable.
+export const SHAARAWI_ARCHIVE = JSON.parse(
+  await readFile(new URL('./shaarawi-archive.json', import.meta.url), 'utf8'),
+);
+
+const archiveFiles = new Map();
+async function shaarawiArchiveText(dir, surah, from, to) {
+  const { files, parts, end } = SHAARAWI_ARCHIVE;
+  const texts = [];
+  for (const [i, part] of parts.entries()) {
+    if (part.surah !== surah || part.to < from || part.from > to) continue;
+    const name = files[part.file];
+    if (!archiveFiles.has(name)) archiveFiles.set(name, await readFile(path.join(dir, name), 'utf8'));
+    const file = archiveFiles.get(name);
+    const find = (anchor) => {
+      const at = file.indexOf(anchor);
+      if (at < 0 || file.indexOf(anchor, at + 1) >= 0) throw new Error(`al-Sha'rawi anchor not found once in ${name}`);
+      return at;
+    };
+    const next = parts[i + 1]?.file === part.file ? parts[i + 1] : null;
+    const start = part.start === null ? 0 : find(part.start);
+    const stop = part.end
+      ? find(part.end)
+      : next
+        ? find(next.start)
+        : end.file === part.file
+          ? find(end.anchor)
+          : file.length;
+    texts.push(file.slice(start, stop));
+  }
+  return tidy(texts.join('\n\n'));
 }
 
 function tidy(text) {

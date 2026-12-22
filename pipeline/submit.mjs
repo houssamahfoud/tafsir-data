@@ -8,7 +8,8 @@
 //   node pipeline/submit.mjs --task summary --surahs 1-114 --model claude-sonnet-5-5
 //   node pipeline/submit.mjs --task map --surahs 1-114 --model claude-opus-5-5
 //   node pipeline/submit.mjs --task author --surahs 1-114 --model claude-sonnet-5-6 \
-//     --qutb-dir /tmp/qutb --shaarawi-dir /tmp/shaarawi   (see authors.mjs)
+//     --qutb-dir /tmp/qutb --shaarawi-dir /tmp/shaarawi \
+//     --shaarawi-archive-dir /tmp/shaarawi-archive   (see authors.mjs)
 //   (--out pilot/<name> writes the results to a separate folder)
 import { existsSync } from 'node:fs';
 
@@ -193,6 +194,7 @@ async function buildMaps() {
 async function buildAuthorNotes() {
   const qutbDir = arg('qutb-dir');
   const shaarawiDir = arg('shaarawi-dir');
+  const shaarawiArchiveDir = arg('shaarawi-archive-dir', '');
   if (!qutbDir || !shaarawiDir) throw new Error('--task author needs --qutb-dir and --shaarawi-dir');
   const quran = (
     await (await fetch('https://raw.githubusercontent.com/fawazahmed0/quran-api/1/editions/ara-quranuthmanienc.min.json')).json()
@@ -204,7 +206,7 @@ async function buildAuthorNotes() {
       const verses = quran
         .filter((v) => v.chapter === surah && v.verse >= p.from && v.verse <= p.to)
         .map((v) => ({ n: v.verse, ar: v.text }));
-      const texts = { qutb: p.text, shaarawi: await shaarawiText(shaarawiDir, surah, p.from, p.to) };
+      const texts = { qutb: p.text, shaarawi: await shaarawiText(shaarawiDir, surah, p.from, p.to, shaarawiArchiveDir) };
       for (const [key, text] of Object.entries(texts)) {
         if (!text || existing[key]?.some((n) => n.from === p.from)) continue;
         requests.push({

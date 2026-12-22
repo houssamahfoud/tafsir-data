@@ -63,11 +63,21 @@ jobs:
           git fetch --depth 1 origin 11470eb8e73dc03a96f8427efb30f32351ff83f9
           mkdir -p "$RUNNER_TEMP/shaarawi"
           git archive 11470eb8e73dc03a96f8427efb30f32351ff83f9 originals/tafsir-al-shaarawi | tar -x -C "$RUNNER_TEMP/shaarawi"
+          # al-Sha'rawi, surahs 54-60: OCR text of the printed edition (pipeline/shaarawi-archive.json)
+          mkdir -p "$RUNNER_TEMP/shaarawi-archive"
+          node -e '
+            const a = require("./pipeline/shaarawi-archive.json");
+            for (const name of Object.values(a.files)) console.log(name);
+          ' | while IFS= read -r name; do
+            curl -fsSL --retry 4 -o "$RUNNER_TEMP/shaarawi-archive/$name" \
+              "https://archive.org/download/2_20211111_202111/$(node -p 'encodeURIComponent(process.argv[1])' "$name")"
+          done
       - name: Submit author notes (Qutb, al-Sha'rawi)
         if: inputs.task == 'author'
         run: >
           node pipeline/submit.mjs --task author --surahs "${{ inputs.surahs }}" --model "${{ inputs.model }}" --out "${{ inputs.out }}"
           --qutb-dir "$RUNNER_TEMP/qutb" --shaarawi-dir "$RUNNER_TEMP/shaarawi/originals/tafsir-al-shaarawi"
+          --shaarawi-archive-dir "$RUNNER_TEMP/shaarawi-archive"
       - name: Save the batch records
         run: |
           git config user.name "github-actions[bot]"
