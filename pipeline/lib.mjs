@@ -85,6 +85,10 @@ export function summaryFile(out = '') {
   return path.join(ROOT, out, 'summaries.json');
 }
 
+export function mapFile(out = '') {
+  return path.join(ROOT, out, 'maps.json');
+}
+
 export function parseSurahs(spec) {
   const out = new Set();
   for (const part of spec.split(',')) {

@@ -61,3 +61,67 @@ export const SYNTHESIS_SCHEMA = {
   required: ['ar', 'fr', 'en'],
   additionalProperties: false,
 };
+
+export const MAP_SYSTEM = `You draw the "map" of a surah shown at the top of each surah in a Qur'an study app: its structure as a few main sections, each split into a few parts, so that a reader sees at a glance how the surah unfolds and can jump to any verse. You receive the full text of the surah in Arabic with an English translation.
+
+- Cut the surah where its subject changes, the way thematic commentaries (al-tafsir al-mawdu'i) divide it: openings, stories, arguments, laws, descriptions of the Hereafter, closing appeals. Follow the meaning, not the length of the passages or the juz' and hizb divisions.
+- Main sections: 1 for a surah of up to 5 verses, 2 to 4 for up to 30 verses, 3 to 8 for longer surahs. Parts: none (empty list) or 2 to 6 per section; give parts only when the section really has distinct steps.
+- Every verse belongs to exactly one section, in order, with no gap or overlap: the first section starts at verse 1, each next one starts right after the previous one ends, the last one ends at the last verse. The same rule holds for the parts inside their section.
+- Titles are short (2 to 8 words), concrete and neutral, saying what the passage is about (e.g. "The story of Musa and Pharaoh", "Rulings on divorce"). No numbering, no verse numbers, no final full stop.
+- Write each title in Arabic, French and English: "ar" in clear Modern Standard Arabic, "fr" in French, "en" in English. Use the usual names of prophets and people in each language (Moïse/Moses/موسى...).
+- Write your own titles from the text. Do not reproduce the headings of any published book.`;
+
+export function mapUser({ surah, name, verses }) {
+  return summaryUser({ surah, name, verses });
+}
+
+const TITLE_SCHEMA = {
+  type: 'object',
+  properties: { ar: { type: 'string' }, fr: { type: 'string' }, en: { type: 'string' } },
+  required: ['ar', 'fr', 'en'],
+  additionalProperties: false,
+};
+
+const RANGE = { from: { type: 'integer' }, to: { type: 'integer' }, title: TITLE_SCHEMA };
+
+export const MAP_SCHEMA = {
+  type: 'object',
+  properties: {
+    sections: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          ...RANGE,
+          parts: {
+            type: 'array',
+            items: { type: 'object', properties: RANGE, required: ['from', 'to', 'title'], additionalProperties: false },
+          },
+        },
+        required: ['from', 'to', 'title', 'parts'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['sections'],
+  additionalProperties: false,
+};
+
+// Problems with a map's verse ranges, or an empty list when it is usable.
+export function mapProblems(map, count) {
+  const problems = [];
+  const chain = (items, from, to, where) => {
+    let next = from;
+    for (const item of items) {
+      if (item.from !== next) problems.push(`${where}: starts at ${item.from}, expected ${next}`);
+      if (item.to < item.from) problems.push(`${where}: ends before it starts`);
+      next = item.to + 1;
+    }
+    if (next !== to + 1) problems.push(`${where}: ends at ${next - 1}, expected ${to}`);
+  };
+  chain(map.sections, 1, count, 'sections');
+  map.sections.forEach((s, i) => {
+    if (s.parts.length) chain(s.parts, s.from, s.to, `parts of section ${i + 1}`);
+  });
+  return problems;
+}
