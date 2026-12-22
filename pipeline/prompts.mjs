@@ -125,3 +125,26 @@ export function mapProblems(map, count) {
   });
   return problems;
 }
+
+// Short summary of one author's commentary on a passage (see authors.mjs).
+// The author's text cannot be republished: the summary keeps to his main
+// ideas, in new wording, so that it never stands in for the book.
+export function authorSystem({ author, work }) {
+  return `You write short notes for a Qur'an study app, under the heading "${author}, ${work} — unofficial AI summary". You receive ${author}'s commentary on a passage of the Qur'an (a group of verses), with the Arabic text of those verses.
+
+Write what a reader should retain from ${author}'s reading of this passage:
+- 2 to 4 sentences, 40 to 90 words, plain and neutral.
+- Name the author ("For Sayyid Qutb, …", "Al-Sha'rawi notes that …") and report his ideas as his, not as facts.
+- Keep to his main ideas about the meaning of these verses: what he sees in them, the lesson he draws. Leave out his digressions, examples, quotations of other authors, and long arguments; mention a strong position of his (for instance a criticism of his own era) only in a few neutral words when it is central to his reading.
+- Use your own words. Never quote him, never translate or closely paraphrase his sentences, and do not imitate his style. Do not add anything he does not say.
+- When the commentary begins with his introduction to the surah, you may give its main theme in one sentence.
+- If the text does not actually comment on these verses, return empty strings.
+
+Write the same note in Arabic, French and English: "ar" in clear Modern Standard Arabic, "fr" in French, "en" in English, each written naturally in that language.`;
+}
+
+export function authorUser({ author, work, surah, from, to, verses, text }) {
+  const range = from === to ? `verse ${from}` : `verses ${from}–${to}`;
+  const lines = verses.map((v) => `${v.n}. ${v.ar}`).join('\n');
+  return `Surah ${surah}, ${range}:\n${lines}\n\n<commentary author="${author}" work="${work}">\n${text}\n</commentary>`;
+}

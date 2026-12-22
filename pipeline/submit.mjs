@@ -7,14 +7,18 @@
 //   node pipeline/submit.mjs --task synthesis --surahs 1 --model claude-sonnet-5-5 --dry-run
 //   node pipeline/submit.mjs --task summary --surahs 1-114 --model claude-sonnet-5-5
 //   node pipeline/submit.mjs --task map --surahs 1-114 --model claude-opus-5-5
+//   node pipeline/submit.mjs --task author --surahs 1-114 --model claude-sonnet-5-6 \
+//     --qutb-dir /tmp/qutb --shaarawi-dir /tmp/shaarawi   (see authors.mjs)
 //   (--out pilot/<name> writes the results to a separate folder)
 import { existsSync } from 'node:fs';
 
 import Anthropic from '@anthropic-ai/sdk';
 
+import { AUTHORS, qutbPassages, shaarawiText } from './authors.mjs';
 import { corpusFor, READING_LANGS, VERSE_COUNTS } from './catalog.mjs';
 import {
   arg,
+  authorsFile,
   fetchOriginal,
   mapFile,
   groupVerses,
@@ -28,6 +32,8 @@ import {
   writeJson,
 } from './lib.mjs';
 import {
+  authorSystem,
+  authorUser,
   MAP_SCHEMA,
   MAP_SYSTEM,
   mapUser,
@@ -46,8 +52,8 @@ const model = arg('model', 'claude-sonnet-5-5');
 const out = arg('out', '');
 const dryRun = process.argv.includes('--dry-run');
 
-if (!['translate', 'synthesis', 'summary', 'map'].includes(task) || surahs.length === 0) {
-  console.error('Usage: submit.mjs --task translate|synthesis|summary|map --surahs 1,2-5 [--model ID] [--out DIR] [--dry-run]');
+if (!['translate', 'synthesis', 'summary', 'map', 'author'].includes(task) || surahs.length === 0) {
+  console.error('Usage: submit.mjs --task translate|synthesis|summary|map|author --surahs 1,2-5 [--model ID] [--out DIR] [--dry-run]');
   process.exit(1);
 }
 
@@ -182,7 +188,45 @@ async function buildMaps() {
   }
 }
 
+// Short summaries of Sayyid Qutb and al-Sha'rawi, one per passage of Qutb's
+// book (see authors.mjs). Passages that already have a summary are skipped.
+async function buildAuthorNotes() {
+  const qutbDir = arg('qutb-dir');
+  const shaarawiDir = arg('shaarawi-dir');
+  if (!qutbDir || !shaarawiDir) throw new Error('--task author needs --qutb-dir and --shaarawi-dir');
+  const quran = (
+    await (await fetch('https://raw.githubusercontent.com/fawazahmed0/quran-api/1/editions/ara-quranuthmanienc.min.json')).json()
+  ).quran;
+  const passages = await qutbPassages(qutbDir);
+  for (const surah of surahs) {
+    const existing = await readJson(authorsFile(surah, out), {});
+    for (const p of passages.filter((x) => x.surah === surah)) {
+      const verses = quran
+        .filter((v) => v.chapter === surah && v.verse >= p.from && v.verse <= p.to)
+        .map((v) => ({ n: v.verse, ar: v.text }));
+      const texts = { qutb: p.text, shaarawi: await shaarawiText(shaarawiDir, surah, p.from, p.to) };
+      for (const [key, text] of Object.entries(texts)) {
+        if (!text || existing[key]?.some((n) => n.from === p.from)) continue;
+        requests.push({
+          custom_id: `a${++seq}`,
+          meta: { surah, from: p.from, to: p.to, author: key },
+          params: {
+            model,
+            max_tokens: 16000,
+            output_config: { effort: 'medium', format: { type: 'json_schema', schema: SYNTHESIS_SCHEMA } },
+            system: [{ type: 'text', text: authorSystem(AUTHORS[key]), cache_control: { type: 'ephemeral' } }],
+            messages: [
+              { role: 'user', content: authorUser({ ...AUTHORS[key], surah, from: p.from, to: p.to, verses, text }) },
+            ],
+          },
+        });
+      }
+    }
+  }
+}
+
 if (task === 'translate') await buildTranslations();
+else if (task === 'author') await buildAuthorNotes();
 else if (task === 'synthesis') await buildSyntheses();
 else if (task === 'map') await buildMaps();
 else await buildSummaries();

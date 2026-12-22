@@ -8,7 +8,7 @@ on:
       task:
         description: What to produce
         type: choice
-        options: [both, translate, synthesis, summary, map]
+        options: [both, translate, synthesis, summary, map, author]
         default: both
       surahs:
         description: Surahs, e.g. 1 or 103,112-114 or 1-114
@@ -16,7 +16,7 @@ on:
       model:
         description: Claude model
         type: choice
-        options: [claude-sonnet-5-5, claude-opus-5-5, claude-haiku-5-5]
+        options: [claude-sonnet-5-5, claude-sonnet-5-6, claude-opus-5-5, claude-haiku-5-5]
         default: claude-sonnet-5-5
       out:
         description: Optional folder for a pilot run (e.g. pilot/sonnet); empty = published data
@@ -55,6 +55,19 @@ jobs:
       - name: Submit surah maps
         if: inputs.task == 'map'
         run: node pipeline/submit.mjs --task map --surahs "${{ inputs.surahs }}" --model "${{ inputs.model }}" --out "${{ inputs.out }}"
+      # The two source texts are read outside the repository and never committed.
+      - name: Fetch the Qutb and al-Sha'rawi texts
+        if: inputs.task == 'author'
+        run: |
+          git clone --depth 1 https://github.com/libarabia/qutb-fi_zilal_alquran "$RUNNER_TEMP/qutb"
+          git fetch --depth 1 origin 11470eb8e73dc03a96f8427efb30f32351ff83f9
+          mkdir -p "$RUNNER_TEMP/shaarawi"
+          git archive 11470eb8e73dc03a96f8427efb30f32351ff83f9 originals/tafsir-al-shaarawi | tar -x -C "$RUNNER_TEMP/shaarawi"
+      - name: Submit author notes (Qutb, al-Sha'rawi)
+        if: inputs.task == 'author'
+        run: >
+          node pipeline/submit.mjs --task author --surahs "${{ inputs.surahs }}" --model "${{ inputs.model }}" --out "${{ inputs.out }}"
+          --qutb-dir "$RUNNER_TEMP/qutb" --shaarawi-dir "$RUNNER_TEMP/shaarawi/originals/tafsir-al-shaarawi"
       - name: Save the batch records
         run: |
           git config user.name "github-actions[bot]"
