@@ -1,4 +1,4 @@
-// The 27 tafsirs translated by the pipeline (same list and order as the app's
+// The 26 tafsirs translated by the pipeline (same list and order as the app's
 // src/data/tafsirs.ts CORPUS). `lang` is the language of the source text.
 export const CORPUS = [
   ['ar-tafsir-al-tabari', 'ar', 'al-Tabari', 'Jami al-Bayan'],
@@ -25,7 +25,6 @@ export const CORPUS = [
   ['tafsir-al-alusi', 'ar', 'al-Alusi', "Ruh al-Ma'ani"],
   ['mahasin-al-ta-wil-al-qasimi', 'ar', 'al-Qasimi', "Mahasin al-Ta'wil"],
   ['ar-tafsir-as-saadi', 'ar', "Ibn Sa'di", 'Taysir al-Karim al-Rahman'],
-  ['tafsir-fe-zalul-quran-syed-qatab', 'ur', 'Sayyid Qutb', 'Fi Zilal al-Quran (Urdu translation)'],
   ['ar-tafseer-tahrir-al-tanwir', 'ar', "Ibn 'Ashur", 'al-Tahrir wa al-Tanwir'],
   ['adwa-al-bayan', 'ar', 'al-Shinqiti', "Adwa' al-Bayan"],
 ].map(([id, lang, author, title]) => ({ id, lang, author, title }));

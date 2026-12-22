@@ -16,7 +16,7 @@ Données de l'app Tafsir : traductions des tafsirs (arabe, français, anglais) e
 
 Les textes originaux viennent de [spa5k/tafsir_api](https://github.com/spa5k/tafsir_api). Les traductions et synthèses sont générées par IA et doivent être relues.
 
-Les tafsirs d'Ibn 'Uthaymin, d'al-Jaza'iri et d'al-Sha'rawi, ainsi qu'al-Tafsir al-Muyassar, ne sont plus traduits : ils sont encore protégés et leurs ayants droit n'ont pas autorisé la traduction. Pour la même raison, Adwa' al-Bayan s'arrête à la sourate 58 (la suite est l'œuvre de 'Atiyya Salim, mort en 1999).
+Les tafsirs d'Ibn 'Uthaymin, d'al-Jaza'iri et d'al-Sha'rawi, ainsi qu'al-Tafsir al-Muyassar, ne sont plus traduits : ils sont encore protégés et leurs ayants droit n'ont pas autorisé la traduction. Fi Zilal al-Qur'an (traduction ourdou) est retiré en attendant une autorisation ; pour le remettre, annuler le commit « Withhold Fi Zilal » (`git revert`). Pour la même raison, Adwa' al-Bayan s'arrête à la sourate 58 (la suite est l'œuvre de 'Atiyya Salim, mort en 1999).
 
 ## Lancer une traduction
 
