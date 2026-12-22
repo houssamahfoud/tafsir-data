@@ -6,7 +6,8 @@ import { readdir } from 'node:fs/promises';
 import Anthropic from '@anthropic-ai/sdk';
 
 import { VERSE_COUNTS } from './catalog.mjs';
-import { readJson, ROOT, summaryFile, synthesisFile, translationFile, writeJson } from './lib.mjs';
+import { mapProblems } from './prompts.mjs';
+import { mapFile, readJson, ROOT, summaryFile, synthesisFile, translationFile, writeJson } from './lib.mjs';
 
 const client = new Anthropic();
 
@@ -86,6 +87,29 @@ async function collect(jobFile) {
       await writeJson(translationFile(lang, id, Number(surah), job.out), texts);
       written++;
     }
+  } else if (job.task === 'map') {
+    // A map whose verse ranges do not cover the surah exactly is left out, so
+    // the next submit asks for it again.
+    const file = mapFile(job.out);
+    const data = await readJson(file, {});
+    for (const [customId, meta] of Object.entries(job.items)) {
+      if (!outputs.has(customId)) continue;
+      let parsed;
+      try {
+        parsed = JSON.parse(outputs.get(customId));
+      } catch {
+        failed.push({ id: customId, reason: 'invalid_json' });
+        continue;
+      }
+      const problems = mapProblems(parsed, VERSE_COUNTS[meta.surah - 1]);
+      if (problems.length) {
+        failed.push({ id: customId, reason: `bad_ranges: ${problems.join('; ')}` });
+        continue;
+      }
+      data[meta.surah] = parsed;
+      written++;
+    }
+    await writeJson(file, Object.fromEntries(Object.entries(data).sort(([a], [b]) => a - b)));
   } else if (job.task === 'summary') {
     const file = summaryFile(job.out);
     const data = await readJson(file, {});

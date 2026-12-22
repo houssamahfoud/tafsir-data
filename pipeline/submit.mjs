@@ -6,6 +6,7 @@
 //   node pipeline/submit.mjs --task translate --surahs 103,112-114 --model claude-sonnet-5-5
 //   node pipeline/submit.mjs --task synthesis --surahs 1 --model claude-sonnet-5-5 --dry-run
 //   node pipeline/submit.mjs --task summary --surahs 1-114 --model claude-sonnet-5-5
+//   node pipeline/submit.mjs --task map --surahs 1-114 --model claude-opus-5-5
 //   (--out pilot/<name> writes the results to a separate folder)
 import { existsSync } from 'node:fs';
 
@@ -15,6 +16,7 @@ import { corpusFor, READING_LANGS, VERSE_COUNTS } from './catalog.mjs';
 import {
   arg,
   fetchOriginal,
+  mapFile,
   groupVerses,
   parseSurahs,
   readJson,
@@ -26,6 +28,9 @@ import {
   writeJson,
 } from './lib.mjs';
 import {
+  MAP_SCHEMA,
+  MAP_SYSTEM,
+  mapUser,
   SUMMARY_SYSTEM,
   SYNTHESIS_SCHEMA,
   SYNTHESIS_SYSTEM,
@@ -41,8 +46,8 @@ const model = arg('model', 'claude-sonnet-5-5');
 const out = arg('out', '');
 const dryRun = process.argv.includes('--dry-run');
 
-if (!['translate', 'synthesis', 'summary'].includes(task) || surahs.length === 0) {
-  console.error('Usage: submit.mjs --task translate|synthesis|summary --surahs 1,2-5 [--model ID] [--out DIR] [--dry-run]');
+if (!['translate', 'synthesis', 'summary', 'map'].includes(task) || surahs.length === 0) {
+  console.error('Usage: submit.mjs --task translate|synthesis|summary|map --surahs 1,2-5 [--model ID] [--out DIR] [--dry-run]');
   process.exit(1);
 }
 
@@ -150,8 +155,36 @@ async function buildSummaries() {
   }
 }
 
+// The structure of each surah (sections and parts with titles), for the
+// interactive surah map. Surahs that already have a map are skipped.
+async function buildMaps() {
+  const fetchEdition = async (name) =>
+    (await (await fetch(`https://raw.githubusercontent.com/fawazahmed0/quran-api/1/editions/${name}.min.json`)).json()).quran;
+  const [ar, en] = await Promise.all([fetchEdition('ara-quranuthmanienc'), fetchEdition('eng-rowwadtranslati')]);
+  const names = await (await fetch('https://raw.githubusercontent.com/fawazahmed0/quran-api/1/info.json')).json();
+  const existing = await readJson(mapFile(out), {});
+  for (const surah of surahs) {
+    if (existing[surah]) continue;
+    const verses = ar
+      .filter((v) => v.chapter === surah)
+      .map((v) => ({ n: v.verse, ar: v.text, en: en.find((e) => e.chapter === surah && e.verse === v.verse).text }));
+    requests.push({
+      custom_id: `p${++seq}`,
+      meta: { surah },
+      params: {
+        model,
+        max_tokens: 32000,
+        output_config: { effort: 'high', format: { type: 'json_schema', schema: MAP_SCHEMA } },
+        system: [{ type: 'text', text: MAP_SYSTEM, cache_control: { type: 'ephemeral' } }],
+        messages: [{ role: 'user', content: mapUser({ surah, name: names.chapters[surah - 1].name, verses }) }],
+      },
+    });
+  }
+}
+
 if (task === 'translate') await buildTranslations();
 else if (task === 'synthesis') await buildSyntheses();
+else if (task === 'map') await buildMaps();
 else await buildSummaries();
 
 const inputChars = requests.reduce((n, r) => n + r.params.messages[0].content.length, 0);
