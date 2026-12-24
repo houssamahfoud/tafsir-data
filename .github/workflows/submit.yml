@@ -79,7 +79,7 @@ jobs:
             curl -fsSL --retry 4 -o "$RUNNER_TEMP/shaarawi-archive/$name" \
               "https://archive.org/download/2_20211111_202111/$(node -p 'encodeURIComponent(process.argv[1])' "$name")"
           done
-      - name: Submit author notes (Qutb, al-Sha'rawi)
+      - name: Submit author notes (Qutb, al-Sha'rawi, Ibn 'Ashur, al-Shinqiti)
         if: inputs.task == 'author'
         run: >
           node pipeline/submit.mjs --task author --surahs "${{ inputs.surahs }}" --model "${{ inputs.model }}" --out "${{ inputs.out }}"

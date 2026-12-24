@@ -33,6 +33,12 @@ export const CORPUS = [
 // was completed by 'Atiyya Salim (d. 1999) and is still under copyright.
 CORPUS.find((t) => t.id === 'adwa-al-bayan').lastSurah = 58;
 
+// Ibn 'Ashur and al-Shinqiti may still be protected in some countries (see
+// authors.mjs): their texts are no longer translated nor published here. They
+// still feed the per-verse synthesis, and the app shows a short summary of
+// each instead (task "author").
+for (const id of ['ar-tafseer-tahrir-al-tanwir', 'adwa-al-bayan']) CORPUS.find((t) => t.id === id).noTranslation = true;
+
 // Tafsirs that may be used for a surah.
 export const corpusFor = (surah) => CORPUS.filter((t) => !t.lastSurah || surah <= t.lastSurah);
 
