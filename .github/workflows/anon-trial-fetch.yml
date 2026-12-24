@@ -1,0 +1,29 @@
+name: Trial - copy the encrypted results into the branch
+
+# Copies the encrypted artifact of the trial run into trial/results/ (no API call).
+on:
+  push:
+    branches: [claude/project-thread-xj743y]
+    paths: [.github/workflows/anon-trial-fetch.yml]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: trial-results
+          run-id: 51615241239
+          github-token: ${{ github.token }}
+          path: trial/results
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add trial/results
+          git commit -m "Trial: encrypted results"
+          git push
