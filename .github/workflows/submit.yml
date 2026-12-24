@@ -8,7 +8,7 @@ on:
       task:
         description: What to produce
         type: choice
-        options: [both, translate, repair, synthesis, summary, map, author]
+        options: [both, translate, repair, synthesis, summary, map, author, anon]
         default: both
       surahs:
         description: Surahs, e.g. 1 or 103,112-114 or 1-114
@@ -56,6 +56,9 @@ jobs:
       - name: Submit syntheses
         if: inputs.task == 'both' || inputs.task == 'synthesis'
         run: node pipeline/submit.mjs --task synthesis --surahs "${{ inputs.surahs }}" --model "${{ inputs.model }}" --out "${{ inputs.out }}"
+      - name: Rewrite the syntheses without scholar names
+        if: inputs.task == 'anon'
+        run: node pipeline/submit.mjs --task anon --surahs "${{ inputs.surahs }}" --model "${{ inputs.model }}" --out "${{ inputs.out }}"
       - name: Submit surah summaries
         if: inputs.task == 'summary'
         run: node pipeline/submit.mjs --task summary --surahs "${{ inputs.surahs }}" --model "${{ inputs.model }}" --out "${{ inputs.out }}"

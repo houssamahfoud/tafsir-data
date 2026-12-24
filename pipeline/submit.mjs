@@ -14,6 +14,10 @@
 //     (translates again the passages of an Arabic tafsir whose translation
 //     came back still in Arabic; --tafsir is optional, all tafsirs otherwise,
 //     and --tafsir -<id> leaves one out)
+//   node pipeline/submit.mjs --task anon --surahs 1-114 --model claude-sonnet-5-6 --out anon
+//     (rewrites the published syntheses without naming any scholar, into
+//     <out>/synthesis/; verses already rewritten there are skipped, and the
+//     damaged ones are left for --task synthesis --out <out>)
 //   (--out pilot/<name> writes the results to a separate folder)
 import { existsSync } from 'node:fs';
 
@@ -37,6 +41,7 @@ import {
   writeJson,
 } from './lib.mjs';
 import {
+  ANON_SYSTEM,
   authorSystem,
   authorUser,
   MAP_SCHEMA,
@@ -57,8 +62,8 @@ const model = arg('model', 'claude-sonnet-5-5');
 const out = arg('out', '');
 const dryRun = process.argv.includes('--dry-run');
 
-if (!['translate', 'repair', 'synthesis', 'summary', 'map', 'author'].includes(task) || surahs.length === 0) {
-  console.error('Usage: submit.mjs --task translate|repair|synthesis|summary|map|author --surahs 1,2-5 [--model ID] [--out DIR] [--dry-run]');
+if (!['translate', 'repair', 'synthesis', 'summary', 'map', 'author', 'anon'].includes(task) || surahs.length === 0) {
+  console.error('Usage: submit.mjs --task translate|repair|synthesis|summary|map|author|anon --surahs 1,2-5 [--model ID] [--out DIR] [--dry-run]');
   process.exit(1);
 }
 
@@ -200,6 +205,36 @@ async function buildSyntheses() {
   }
 }
 
+// Syntheses whose published text is cut or empty in at least one language
+// (checked on 2026-12-24): rewritten from the tafsirs, not by "anon".
+const DAMAGED = new Set(
+  '2:61 2:222 3:39 4:40 4:86 4:88 7:150 7:203 8:59 9:3 9:33 16:98 16:121 21:28 21:94 26:68 26:180 33:4 35:4 36:16 36:68 37:43 37:63 41:25 42:33 43:72 46:32 54:14 59:8 86:11 87:1 89:22 106:4 111:1'.split(' '),
+);
+
+async function buildAnon() {
+  if (!out) throw new Error('--task anon needs --out (the rewritten texts must not replace their source while it is read)');
+  for (const surah of surahs) {
+    const source = await readJson(synthesisFile(surah), {});
+    const existing = await readJson(synthesisFile(surah, out), {});
+    for (let ayah = 1; ayah <= VERSE_COUNTS[surah - 1]; ayah++) {
+      if (READING_LANGS.every((lang) => existing[lang]?.[ayah - 1])) continue;
+      const fr = source.fr?.[ayah - 1];
+      if (!fr || DAMAGED.has(`${surah}:${ayah}`)) continue;
+      requests.push({
+        custom_id: `n${++seq}`,
+        meta: { surah, ayah },
+        params: {
+          model,
+          max_tokens: 16000,
+          output_config: { effort: 'low', format: { type: 'json_schema', schema: SYNTHESIS_SCHEMA } },
+          system: [{ type: 'text', text: ANON_SYSTEM, cache_control: { type: 'ephemeral' } }],
+          messages: [{ role: 'user', content: `Verse ${surah}:${ayah}\n\n${fr}` }],
+        },
+      });
+    }
+  }
+}
+
 // A three-sentence introduction per surah, in every reading language.
 async function buildSummaries() {
   const fetchEdition = async (name) =>
@@ -300,6 +335,7 @@ if (task === 'translate') await buildTranslations();
 else if (task === 'repair') await buildRepairs();
 else if (task === 'author') await buildAuthorNotes();
 else if (task === 'synthesis') await buildSyntheses();
+else if (task === 'anon') await buildAnon();
 else if (task === 'map') await buildMaps();
 else await buildSummaries();
 
