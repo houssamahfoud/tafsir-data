@@ -19,7 +19,7 @@ import { existsSync } from 'node:fs';
 
 import Anthropic from '@anthropic-ai/sdk';
 
-import { AUTHORS, qutbPassages, shaarawiText } from './authors.mjs';
+import { AUTHORS, qutbPassages, shaarawiText, spa5kText } from './authors.mjs';
 import { corpusFor, READING_LANGS, VERSE_COUNTS } from './catalog.mjs';
 import {
   arg,
@@ -72,6 +72,7 @@ async function buildTranslations() {
   for (const surah of surahs) {
     const count = VERSE_COUNTS[surah - 1];
     for (const tafsir of corpusFor(surah)) {
+      if (tafsir.noTranslation) continue;
       const targets = READING_LANGS.filter(
         (lang) => lang !== tafsir.lang && !existsSync(translationFile(lang, tafsir.id, surah, out)),
       );
@@ -149,7 +150,7 @@ async function buildRepairs() {
   for (const surah of surahs) {
     const count = VERSE_COUNTS[surah - 1];
     for (const tafsir of corpusFor(surah)) {
-      if (tafsir.lang !== 'ar' || !keepTafsir(tafsir.id)) continue;
+      if (tafsir.lang !== 'ar' || tafsir.noTranslation || !keepTafsir(tafsir.id)) continue;
       const langs = READING_LANGS.filter((lang) => lang !== 'ar');
       const published = await Promise.all(langs.map((lang) => readJson(translationFile(lang, tafsir.id, surah, out), null)));
       if (!published.some((texts) => texts?.some(stillArabic))) continue;
@@ -252,7 +253,7 @@ async function buildMaps() {
   }
 }
 
-// Short summaries of Sayyid Qutb and al-Sha'rawi, one per passage of Qutb's
+// Short summaries of Sayyid Qutb, al-Sha'rawi, Ibn 'Ashur and al-Shinqiti, one per passage of Qutb's
 // book (see authors.mjs). Passages that already have a summary are skipped.
 async function buildAuthorNotes() {
   const qutbDir = arg('qutb-dir');
@@ -269,7 +270,12 @@ async function buildAuthorNotes() {
       const verses = quran
         .filter((v) => v.chapter === surah && v.verse >= p.from && v.verse <= p.to)
         .map((v) => ({ n: v.verse, ar: v.text }));
-      const texts = { qutb: p.text, shaarawi: await shaarawiText(shaarawiDir, surah, p.from, p.to, shaarawiArchiveDir) };
+      const texts = {
+        qutb: p.text,
+        shaarawi: await shaarawiText(shaarawiDir, surah, p.from, p.to, shaarawiArchiveDir),
+        ibnashur: await spa5kText('ibnashur', surah, p.from, p.to),
+        shinqiti: await spa5kText('shinqiti', surah, p.from, p.to),
+      };
       for (const [key, text] of Object.entries(texts)) {
         if (!text || existing[key]?.some((n) => n.from === p.from)) continue;
         requests.push({
