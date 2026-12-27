@@ -1,0 +1,38 @@
+name: Trial - one AI summary per mufassir
+
+# One-off trial run on the claude/project-thread-wrubrl branch only: 40
+# summaries (Sonnet 5.6). The results are committed encrypted to this branch.
+on:
+  push:
+    branches: [claude/project-thread-wrubrl]
+    paths: [trial/**, .github/workflows/mufassir-trial.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node trial/mufassir-trial.mjs
+      - name: Encrypt and commit the results
+        run: |
+          openssl rand -out key.bin 32
+          mkdir -p trial/results
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in trial-results.json -out trial/results/results.enc -pass file:key.bin
+          openssl pkeyutl -encrypt -pubin -inkey trial/pub.pem -pkeyopt rsa_padding_mode:oaep -in key.bin -out trial/results/key.enc
+          rm key.bin trial-results.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add trial/results
+          git commit -m "Trial: encrypted results [skip ci]"
+          git pull --rebase && git push
