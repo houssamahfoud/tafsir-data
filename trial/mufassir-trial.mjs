@@ -10,7 +10,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { CORPUS, VERSE_COUNTS } from '../pipeline/catalog.mjs';
 import { fetchOriginal } from '../pipeline/lib.mjs';
 
-const MODEL = 'claude-sonnet-5-6';
+const MODEL = process.env.TRIAL_MODEL || 'claude-sonnet-5-6';
 
 const system = ({ author, title }) => `You write short notes for a Qur'an study app. Under each verse, the reader sees one note per classical commentator, headed "${author}, ${title} — AI summary". You receive ${author}'s commentary on a passage of the Qur'an (one verse or a group of verses), with the Arabic text of those verses.
 

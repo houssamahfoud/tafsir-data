@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 300
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      TRIAL_MODEL: claude-haiku-5-5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
