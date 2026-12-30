@@ -12,7 +12,7 @@
 //     --shaarawi-archive-dir /tmp/shaarawi-archive   (see authors.mjs)
 //   node pipeline/submit.mjs --task repair --surahs 1-114 --tafsir ar-tafsir-ibn-kathir --model claude-sonnet-5-6
 //     (translates again the passages of an Arabic tafsir whose translation
-//     came back still in Arabic; --tafsir is optional, all tafsirs otherwise,
+//     came back still in Arabic or is missing; --tafsir is optional, all tafsirs otherwise,
 //     and --tafsir -<id> leaves one out)
 //   node pipeline/submit.mjs --task anon --surahs 1-114 --model claude-sonnet-5-6 --out anon
 //     (rewrites the published syntheses without naming any scholar, into
@@ -158,11 +158,13 @@ async function buildRepairs() {
       if (tafsir.lang !== 'ar' || tafsir.noTranslation || !keepTafsir(tafsir.id)) continue;
       const langs = READING_LANGS.filter((lang) => lang !== 'ar');
       const published = await Promise.all(langs.map((lang) => readJson(translationFile(lang, tafsir.id, surah, out), null)));
-      if (!published.some((texts) => texts?.some(stillArabic))) continue;
       const groups = groupVerses(await fetchOriginal(tafsir.id, surah, count));
       langs.forEach((lang, l) => {
         groups.forEach((group, g) => {
-          if (published[l] && stillArabic(published[l][group.ayahs[0] - 1])) {
+          // A passage still in Arabic, or with no translation at all (a request
+          // that failed, or a whole surah file that was never written).
+          const texts = published[l];
+          if (!texts || group.ayahs.some((a) => !texts[a - 1]?.trim()) || stillArabic(texts[group.ayahs[0] - 1])) {
             translationRequest(tafsir, lang, surah, group, g);
           }
         });
