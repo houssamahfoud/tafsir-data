@@ -13,7 +13,7 @@ Translate the passage faithfully and completely. Do not summarize, shorten, skip
     to === 'ar' ? '\n- Write in clear Modern Standard Arabic.' : ''
   }
 
-The passage may be one part of a longer commentary: translate exactly the text given, even if it starts or ends mid-argument. Reply with the translation only.`;
+The passage may be one part of a longer commentary: translate exactly the text given, even if it starts or ends mid-argument. Reply with the translation only: start directly with the first words of the passage, without repeating the heading of the request, without "Translation:" or any introduction, and without notes, comments, corrections or apologies of your own. Translate every Arabic sentence; leave in Arabic script only the words that a grammar or recitation point discusses.`;
 }
 
 export function translationUser({ tafsir, surah, ayahs, chunk, chunks, text }) {

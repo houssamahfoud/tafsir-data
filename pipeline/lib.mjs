@@ -107,3 +107,26 @@ export function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
   return i >= 0 ? process.argv[i + 1] : fallback;
 }
+
+// Lines the model sometimes adds around a translation: a copy of the request's
+// heading ("Commentary of al-Tabari (…) on surah 2, verse 5:") at the top of
+// the text or of a chunk, and an announcement such as "Translation:" or
+// "Voici la traduction :". They are removed; the rest is kept as it is.
+const HEADING_LINE =
+  /^[\s*_#>]*(?:Commentaire|Commentary|Tafsir|Passage|Exégèse|Explication)\b[^\n﴿﴾{}]{0,300}?\b(?:sourate|surah|surat|sura)\s*\d+[^\n﴿﴾{}]{0,200}?(?::[\s*_]*|\*\*[\s:]*)$/i;
+// The heading names verses; "Tafsir de la sourate 16" alone is the author's own title.
+const VERSE_WORD = /\b(?:versets?|verses?)\b/i;
+const ANNOUNCE_LINE =
+  /^[\s*_#>]*(?:(?:Full |Faithful |Complete )?Translation|Traduction(?: française| fidèle| complète)?|(?:Voici|Here is|Here's) (?:la|ma|une|the|my|a) (?:traduction|translation)[^\n]{0,160}|I(?:'ll| will) (?:now )?translate[^\n]{0,120}|Je vais (?:maintenant )?traduire[^\n]{0,120})[\s*_]*[:.]?[\s*_]*$/i;
+
+export function cleanTranslation(text) {
+  if (!text) return text;
+  const lines = text.split('\n');
+  const kept = [];
+  for (const line of lines) {
+    const t = line.trim();
+    if (t.length < 400 && ((HEADING_LINE.test(t) && VERSE_WORD.test(t)) || ANNOUNCE_LINE.test(t))) continue;
+    kept.push(line);
+  }
+  return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
