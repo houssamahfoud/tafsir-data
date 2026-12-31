@@ -114,6 +114,9 @@ export function arg(name, fallback) {
 // "Voici la traduction :". They are removed; the rest is kept as it is.
 const HEADING_LINE =
   /^[\s*_#>]*(?:Commentaire|Commentary|Tafsir|Passage|Exégèse|Explication)\b[^\n﴿﴾{}]{0,300}?\b(?:sourate|surah|surat|sura)\s*\d+[^\n﴿﴾{}]{0,200}?(?::[\s*_]*|\*\*[\s:]*)$/i;
+// Same heading without a final colon ("# Commentaire d'X … sur les versets 8 à 10 de la sourate 6.").
+const HEADING_LINE_BARE =
+  /^[\s*_#>(]*(?:Commentaire|Commentary)\s+(?:d['’e]|de |of |by )[^\n﴿﴾{}]{0,300}?\b(?:sourate|surah|surat|sura)\s*\d+[^\n﴿﴾{}]{0,200}?[\s.:)*_]*$/i;
 // The heading names verses; "Tafsir de la sourate 16" alone is the author's own title.
 const VERSE_WORD = /\b(?:versets?|verses?)\b/i;
 const ANNOUNCE_LINE =
@@ -125,7 +128,7 @@ export function cleanTranslation(text) {
   const kept = [];
   for (const line of lines) {
     const t = line.trim();
-    if (t.length < 400 && ((HEADING_LINE.test(t) && VERSE_WORD.test(t)) || ANNOUNCE_LINE.test(t))) continue;
+    if (t.length < 400 && (((HEADING_LINE.test(t) || HEADING_LINE_BARE.test(t)) && VERSE_WORD.test(t)) || ANNOUNCE_LINE.test(t))) continue;
     kept.push(line);
   }
   return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
