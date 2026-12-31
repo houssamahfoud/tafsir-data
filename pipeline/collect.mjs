@@ -7,7 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import { VERSE_COUNTS } from './catalog.mjs';
 import { mapProblems } from './prompts.mjs';
-import { authorsFile, mapFile, readJson, ROOT, summaryFile, synthesisFile, translationFile, writeJson } from './lib.mjs';
+import { authorsFile, cleanTranslation, mapFile, readJson, ROOT, summaryFile, synthesisFile, translationFile, writeJson } from './lib.mjs';
 
 const client = new Anthropic();
 
@@ -81,7 +81,7 @@ async function collect(jobFile) {
         groups.get(meta.group).chunks[meta.chunk] = outputs.get(customId);
       }
       for (const { ayahs, chunks } of groups.values()) {
-        const text = chunks.join('\n\n');
+        const text = cleanTranslation(chunks.join('\n\n'));
         for (const ayah of ayahs) texts[ayah - 1] = text;
       }
       await writeJson(translationFile(lang, id, Number(surah), job.out), texts);
@@ -103,7 +103,7 @@ async function collect(jobFile) {
       if (!files.has(file)) files.set(file, await readJson(file, Array(VERSE_COUNTS[meta.surah - 1]).fill('')));
       const chunks = [];
       for (const p of parts) chunks[p.chunk] = outputs.get(p.customId);
-      const text = chunks.join('\n\n');
+      const text = cleanTranslation(chunks.join('\n\n'));
       for (const ayah of meta.ayahs) files.get(file)[ayah - 1] = text;
       written++;
     }
